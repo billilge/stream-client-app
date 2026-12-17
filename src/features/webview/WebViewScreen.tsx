@@ -4,7 +4,7 @@ import { ActivityIndicator, BackHandler, Linking, Platform, StyleSheet, View } f
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { WebView, type WebViewMessageEvent, type WebViewNavigation } from "react-native-webview";
 import type { ShouldStartLoadRequest } from "react-native-webview/lib/WebViewTypes";
-import { WEB_URL } from "@/constants/config";
+import { KCONNECT_URL, WEB_URL } from "@/constants/config";
 import { dispatchBridgeMessage } from "@/features/webview/bridge/bridge";
 import { DEFAULT_SAFE_AREA_COLORS } from "@/features/webview/bridge/messages/safeAreaColors";
 import WebViewMessage from "@/features/webview/components/WebViewMessage";
@@ -61,11 +61,11 @@ export default function WebViewScreen() {
     });
   }, []);
 
-  // 서비스 바깥 주소는 웹뷰 안에서 열지 않고 시스템 브라우저·기본 앱으로 넘긴다.
+  // 서비스 바깥 주소는 웹뷰 안에서 열지 않고 시스템 브라우저·기본 앱으로 넘긴다. K-CONNECT 로그인만 예외다.
   const handleShouldStartLoad = useCallback((request: ShouldStartLoadRequest) => {
     const { url } = request;
 
-    if (url.startsWith("about:") || isSameOrigin(url, WEB_URL)) {
+    if (url.startsWith("about:") || isSameOrigin(url, WEB_URL) || isSameOrigin(url, KCONNECT_URL)) {
       return true;
     }
 
