@@ -6,3 +6,5 @@
  * 환경별 주소는 `docs/local-development.md` 참고.
  */
 export const WEB_URL = process.env.EXPO_PUBLIC_WEB_URL ?? "";
+
+export const KCONNECT_URL = "https://kconnect.cs.kookmin.ac.kr";
