@@ -7,8 +7,4 @@
  */
 export const WEB_URL = process.env.EXPO_PUBLIC_WEB_URL ?? "";
 
-/**
- * K-CONNECT 로그인 페이지 주소. 서비스 밖 주소지만 웹뷰 안에서 열어야 로그인을 마친 redirect가
- * 웹뷰로 돌아온다(웹이 PKCE 값을 웹뷰 sessionStorage에 두기 때문).
- */
 export const KCONNECT_URL = "https://kconnect.cs.kookmin.ac.kr";
