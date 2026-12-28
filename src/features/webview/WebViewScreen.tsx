@@ -116,8 +116,9 @@ export default function WebViewScreen() {
               setHasError(true);
             }
           }}
+          // 안드로이드는 웹 안에서 주소만 바뀌어도 onLoadStart를 보내고 onLoadEnd는 보내지 않는다.
+          // 그래서 로딩 화면은 처음 불러올 때와 다시 시도할 때만 켠다.
           onLoadEnd={() => setIsLoading(false)}
-          onLoadStart={() => setIsLoading(true)}
           onMessage={handleMessage}
           onNavigationStateChange={handleNavigationStateChange}
           onShouldStartLoadWithRequest={handleShouldStartLoad}
