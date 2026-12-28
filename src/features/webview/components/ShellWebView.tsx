@@ -3,7 +3,7 @@ import { type Ref, useCallback, useState } from "react";
 import { ActivityIndicator, Linking, StyleSheet, View } from "react-native";
 import { WebView, type WebViewNavigation } from "react-native-webview";
 import type { ShouldStartLoadRequest } from "react-native-webview/lib/WebViewTypes";
-import { WEB_URL } from "@/constants/config";
+import { KCONNECT_URL, WEB_URL } from "@/constants/config";
 import {
   type BridgeHandlers,
   createShellScript,
@@ -50,11 +50,15 @@ export default function ShellWebView({
     onRetry?.();
   }, [onRetry]);
 
-  // 서비스 바깥 주소는 웹뷰 안에서 열지 않고 시스템 브라우저·기본 앱으로 넘긴다.
+  // 서비스 바깥 주소는 웹뷰 안에서 열지 않고 시스템 브라우저·기본 앱으로 넘긴다. K-CONNECT 로그인만 예외다.
   const handleShouldStartLoad = useCallback((request: ShouldStartLoadRequest) => {
     const { url: requestUrl } = request;
 
-    if (requestUrl.startsWith("about:") || isSameOrigin(requestUrl, WEB_URL)) {
+    if (
+      requestUrl.startsWith("about:") ||
+      isSameOrigin(requestUrl, WEB_URL) ||
+      isSameOrigin(requestUrl, KCONNECT_URL)
+    ) {
       return true;
     }
 
