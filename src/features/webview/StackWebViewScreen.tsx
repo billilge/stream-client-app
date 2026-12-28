@@ -40,7 +40,7 @@ export default function StackWebViewScreen() {
   const [isBackGuarded, setIsBackGuarded] = useState(false);
   const allowWebNavigationRef = useRef(false);
 
-  // expo-router는 라우트를 앱 스킴 링크(streamclientapp://stack?path=...)로도 열어 준다. 웹이 보낸
+  // expo-router는 라우트를 앱 스킴 링크(kmustream://stack?path=...)로도 열어 준다. 웹이 보낸
   // 값만 들어온다고 볼 수 없어서 브리지 메시지와 같은 기준으로 다시 확인한다. 경로가 `/`로 시작해야
   // origin 뒤에 붙였을 때 `@host` 같은 값으로 다른 호스트를 가리키지 못한다.
   const origin = getOrigin(WEB_URL);
