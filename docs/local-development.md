@@ -18,11 +18,13 @@ cp .env.example .env.local
 | --- | --- | --- |
 | iOS 시뮬레이터 | `http://localhost:5173` | 시뮬레이터가 맥의 네트워크를 그대로 쓴다 |
 | Android 에뮬레이터 | `http://10.0.2.2:5173` | `10.0.2.2`가 호스트 PC의 `localhost`에 매핑된다 |
-| 실제 기기 (Expo Go) | `http://{개발 PC의 LAN IP}:5173` | 기기와 PC가 같은 네트워크에 있어야 한다 |
+| 실제 기기 | `http://{개발 PC의 LAN IP}:5173` | 기기와 PC가 같은 네트워크에 있어야 한다 |
 
 웹까지 직접 띄우기 번거로우면 배포된 dev 환경(`https://dev.stream.billilge.site`)을 가리켜도 된다. 이 경우 아래 "2. 웹 서버 띄우기"는 건너뛴다. 다만 웹을 고치면서 보려면 로컬 주소를 써야 한다.
 
 배포 빌드(`eas build`)는 `.env.local`이 아니라 `eas.json`의 프로필별 `env`로 주소를 주입한다 — [README](../README.md#배포-빌드의-웹-주소) 참고.
+
+`EXPO_PUBLIC_API_URL`과 `EXPO_PUBLIC_KCONNECT_URL`은 팀 내부 문서의 값을 넣는다. 로컬 웹(Vite 프록시)을 쓰면 `EXPO_PUBLIC_API_URL`은 웹 주소와 같게 둔다.
 
 LAN IP 확인:
 
@@ -47,11 +49,19 @@ pnpm dev --host
 
 ## 3. 앱 실행
 
+Expo Go로는 열리지 않는다. 보안 저장소·웹뷰 쿠키 네이티브 모듈이 있어 개발 빌드가 필요하다.
+
+처음 한 번, 그리고 네이티브 코드(`modules/`, 네이티브 라이브러리)가 바뀌면 빌드해서 설치한다.
+
 ```bash
-pnpm start      # QR 코드가 뜬다
-pnpm ios        # iOS 시뮬레이터로 바로 실행
-pnpm android    # Android 에뮬레이터로 바로 실행
-pnpm web        # 브라우저에서 실행
+npx expo run:android   # Android 에뮬레이터·USB로 연결한 기기
+npx expo run:ios       # iOS 시뮬레이터
+```
+
+그 뒤로는 개발 서버만 띄우면 설치된 개발 빌드가 붙는다.
+
+```bash
+pnpm start
 ```
 
 `.env.local`을 고쳤으면 **Expo 개발 서버를 재시작해야 반영된다.** `EXPO_PUBLIC_*` 값은 번들 시점에 주입되기 때문이다.
@@ -60,13 +70,9 @@ pnpm web        # 브라우저에서 실행
 
 ## 실행 환경별 준비물
 
-### 실제 기기 (권장 — 준비물이 가장 적다)
+### 실제 기기
 
-기기에 **Expo Go** 앱만 설치하면 된다 (App Store / Play Store). `react-native-webview`는 Expo Go에 포함되어 있어 별도 네이티브 빌드가 필요 없다.
-
-1. `pnpm start`
-2. 터미널의 QR 코드를 스캔 — iOS는 기본 카메라 앱, Android는 Expo Go 앱 안에서
-3. 기기와 PC가 같은 와이파이에 있어야 한다
+Android는 USB 디버깅을 켜고 연결한 뒤 `npx expo run:android`를 실행한다. iOS 기기는 Apple 개발자 계정으로 서명해야 한다. 기기와 PC가 같은 와이파이에 있어야 개발 서버에 붙는다.
 
 ### iOS 시뮬레이터
 
@@ -75,7 +81,7 @@ pnpm web        # 브라우저에서 실행
 ```bash
 xcode-select -p                          # /Applications/Xcode.app/... 이 나와야 한다
 xcrun simctl list devices available      # 사용 가능한 시뮬레이터 목록
-pnpm ios
+npx expo run:ios
 ```
 
 `xcode-select -p`가 `/Library/Developer/CommandLineTools`를 가리키면 Xcode 설치 후 아래를 실행한다.
@@ -86,11 +92,11 @@ sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
 
 ### Android 에뮬레이터
 
-**Android Studio가 필요하다.** 설치 후 Device Manager에서 가상 기기(AVD)를 하나 만든다.
+**Android Studio가 필요하다.** 설치 후 Device Manager에서 가상 기기(AVD)를 하나 만든다. 빌드에는 JDK 17과 `ANDROID_HOME`(보통 `~/Library/Android/sdk`)이 필요하다.
 
 ```bash
 emulator -list-avds   # 만든 AVD 목록
-pnpm android
+npx expo run:android
 ```
 
 ### 웹 (`pnpm web`)
@@ -111,6 +117,17 @@ pnpm android
 
 > 현재 웹의 `ScreenLayout`이 `375x812` 고정 프레임이라 화면이 꽉 차지 않고 가운데 정렬된 채 여백이 생긴다. 알려진 사항이며 web 레포에서 별도로 대응한다.
 
+## 로그인 확인
+
+앱 웹뷰에서는 리프레시 토큰을 앱 보안 저장소에 둔다. 로그인하면 서버가 웹뷰에 심은 `refresh_token` 쿠키를 앱이 보안 저장소로 옮기고, 재발급·로그아웃은 웹이 브리지로 앱에 맡긴다.
+
+로그인은 **배포된 dev 웹**으로 확인한다. 로컬 웹은 K-CONNECT redirect 주소가 `localhost:5173`만 등록돼 있어 에뮬레이터(`10.0.2.2`)·실제 기기에서 로그인이 거부된다. 로컬 서버를 `http`로 쓸 때는 `AUTH_COOKIE_SECURE=false`를 넣어야 쿠키가 저장된다.
+
+- [ ] 로그인 후 스택 화면이 로그인 화면 없이 같은 계정으로 뜨는가
+- [ ] 액세스 토큰이 만료돼도 로그아웃되지 않는가
+- [ ] 앱을 완전히 끄고 다시 열어도 로그인이 유지되는가
+- [ ] 로그아웃 후 다시 열면 로그인 화면이 뜨는가
+
 ---
 
 ## 잘 안 될 때
@@ -123,4 +140,4 @@ pnpm android
 | `.env.local`을 고쳤는데 그대로다 | `EXPO_PUBLIC_*`은 번들 시점에 주입된다. Expo 개발 서버를 재시작한다 |
 | LAN IP가 자꾸 바뀐다 | 공유기가 DHCP로 새 IP를 준 것이다. `ipconfig getifaddr en0`로 다시 확인해 `.env.local`을 갱신한다 |
 
-> 로컬 `http://` 접속은 Expo Go에서 동작한다. 나중에 자체 개발 빌드(EAS)로 넘어가면 iOS ATS 예외 설정이 필요할 수 있다.
+> iOS 개발 빌드에서 로컬 `http://` 웹에 접속하려면 ATS 예외 설정이 필요할 수 있다. 아직 확인하지 않았다.

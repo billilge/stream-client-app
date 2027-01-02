@@ -12,7 +12,8 @@
 ```bash
 corepack enable
 pnpm install
-cp .env.example .env.local   # 웹 주소를 실행 환경에 맞게 채운다
+cp .env.example .env.local   # 웹·API 주소를 실행 환경에 맞게 채운다
+npx expo run:android         # 개발 빌드를 만들어 설치한다 (Expo Go로는 열리지 않는다)
 pnpm start
 ```
 
@@ -26,7 +27,7 @@ WebView가 띄울 주소는 `.env.local`의 `EXPO_PUBLIC_WEB_URL`로 주입한�
 | --- | --- |
 | iOS 시뮬레이터 | `http://localhost:5173` |
 | Android 에뮬레이터 | `http://10.0.2.2:5173` |
-| 실제 기기 (Expo Go) | `http://{개발 PC의 LAN IP}:5173` |
+| 실제 기기 | `http://{개발 PC의 LAN IP}:5173` |
 
 실제 기기에서는 `localhost`가 기기 자신을 가리켜 개발 PC에 닿지 않으므로 LAN IP를 써야 하고, 웹도 `pnpm dev --host`로 띄워야 한다.
 
