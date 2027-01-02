@@ -26,6 +26,7 @@
 
 import type { WebView } from "react-native-webview";
 
+import { WEB_URL } from "@/constants/config";
 import {
   AUTH_LOGGED_IN_MESSAGE_TYPE,
   AUTH_LOGOUT_MESSAGE_TYPE,
@@ -55,6 +56,7 @@ import {
   parseSafeAreaColorsPayload,
   SAFE_AREA_COLORS_MESSAGE_TYPE,
 } from "@/features/webview/bridge/messages/safeAreaColors";
+import { getOrigin } from "@/utils/url";
 
 // 파서는 형식이 안 맞으면 `null`을 돌려준다. 던지지 않는다 — onMessage는 WebView 안의 어떤
 // 스크립트든 부를 수 있어, 이상한 값은 오류가 아니라 "우리 메시지가 아님"으로 다룬다.
@@ -136,8 +138,10 @@ export function sendBridgeMessage<K extends keyof BridgeOutgoingMessages>(
   // JSON은 그대로 JS 식이라 스크립트에 끼워 넣어도 따옴표·줄바꿈이 깨지지 않는다. 끝의 `true;`는
   // 주입 스크립트가 값을 남기지 않으면 iOS에서 조용히 실패하는 걸 막는 react-native-webview 관례다.
   const detail = JSON.stringify({ payload, type });
+  // 답을 기다리는 사이 다른 사이트로 넘어갔을 수 있다. 우리 웹일 때만 전달한다.
+  const origin = JSON.stringify(getOrigin(WEB_URL));
   webView?.injectJavaScript(
-    `window.dispatchEvent(new CustomEvent(${JSON.stringify(APP_TO_WEB_EVENT)}, { detail: ${detail} })); true;`,
+    `if (window.location.origin === ${origin}) window.dispatchEvent(new CustomEvent(${JSON.stringify(APP_TO_WEB_EVENT)}, { detail: ${detail} })); true;`,
   );
 }
 
