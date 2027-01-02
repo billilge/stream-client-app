@@ -7,11 +7,9 @@ import {
   saveRefreshToken,
 } from "@/features/auth/refreshTokenStorage";
 import type { AuthRefreshError } from "@/features/webview/bridge/messages/auth";
+import { type ApiResponse, requestApi } from "@/lib/apiRequest";
 
 export type RefreshResult = { accessToken: string } | { error: AuthRefreshError };
-
-// 웹은 재발급 답을 10초 기다린다. 그보다 먼저 끝내야 웹이 시간 초과 대신 실제 결과를 받는다.
-const REQUEST_TIMEOUT_MS = 8000;
 
 // 리프레시 토큰은 쓸 때마다 바뀌어서(회전), 같은 토큰으로 두 번 부르면 늦은 쪽이 401이 된다.
 // 루트·스택 웹뷰가 동시에 요청해도 서버에는 한 번만 보내고 같은 결과를 나눠 준다.
@@ -68,7 +66,7 @@ export async function logout(): Promise<void> {
 
   if (refreshToken !== null) {
     try {
-      await postAuth("/v1/auth/logout", { refreshToken });
+      await requestApi("/v1/auth/logout", { body: { refreshToken }, method: "POST" });
     } catch (error) {
       console.warn("[auth] 서버 로그아웃 실패", error);
     }
@@ -98,10 +96,10 @@ async function requestRefresh(): Promise<RefreshResult> {
     return { error: "INVALID_REFRESH_TOKEN" };
   }
 
-  let response: AuthResponse;
+  let response: ApiResponse;
 
   try {
-    response = await postAuth("/v1/auth/refresh", { refreshToken });
+    response = await requestApi("/v1/auth/refresh", { body: { refreshToken }, method: "POST" });
   } catch (error) {
     console.warn("[auth] 재발급 요청 실패", error);
     return { error: "NETWORK" };
@@ -138,37 +136,6 @@ async function requestRefresh(): Promise<RefreshResult> {
   }
 
   return { accessToken: tokens.accessToken };
-}
-
-interface AuthResponse {
-  status: number;
-  ok: boolean;
-  body: unknown;
-}
-
-// 본문까지 읽은 뒤에 시간 제한을 푼다.
-async function postAuth(path: string, body: { refreshToken: string }): Promise<AuthResponse> {
-  if (API_URL === "") {
-    throw new Error("EXPO_PUBLIC_API_URL이 설정되지 않았습니다");
-  }
-
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
-
-  try {
-    const response = await fetch(`${API_URL}${path}`, {
-      body: JSON.stringify(body),
-      // 토큰은 본문으로 보낸다. 서버는 본문이 있으면 쿠키를 보지 않는다.
-      credentials: "omit",
-      headers: { "Content-Type": "application/json" },
-      method: "POST",
-      signal: controller.signal,
-    });
-    const json: unknown = await response.json().catch(() => null);
-    return { body: json, ok: response.ok, status: response.status };
-  } finally {
-    clearTimeout(timeout);
-  }
 }
 
 // 응답은 `{ success, code, message, data: { accessToken, refreshToken } }`이다.

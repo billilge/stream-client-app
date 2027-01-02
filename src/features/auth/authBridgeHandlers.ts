@@ -8,6 +8,7 @@ import {
   type RefreshResult,
   refreshAccessToken,
 } from "@/features/auth/authSession";
+import { registerPush, unregisterPush } from "@/features/push/pushRegistration";
 import { type BridgeHandlers, sendBridgeMessage } from "@/features/webview/bridge/bridge";
 import {
   AUTH_REFRESH_RESULT_MESSAGE_TYPE,
@@ -21,14 +22,22 @@ export const AUTH_SHELL_INFO: { auth?: 1 } = API_URL === "" ? {} : { auth: 1 };
 export function createAuthHandlers(webViewRef: RefObject<WebView | null>): BridgeHandlers {
   return {
     "auth.loggedIn": () => {
-      moveRefreshTokenFromCookie().catch((error) => {
-        console.warn("[auth] 리프레시 쿠키 옮기기 실패", error);
-      });
+      moveRefreshTokenFromCookie()
+        .then((isMoved) => {
+          // 옮기지 못했으면 저장소가 비었거나 이전 회원의 토큰이 남아 있어 등록하지 않는다.
+          if (isMoved) {
+            registerPush({ afterLogin: true });
+          }
+        })
+        .catch((error) => {
+          console.warn("[auth] 리프레시 쿠키 옮기기 실패", error);
+        });
     },
     "auth.logout": () => {
-      logout().catch((error) => {
+      const loggedOut = logout().catch((error) => {
         console.warn("[auth] 로그아웃 처리 실패", error);
       });
+      unregisterPush(loggedOut);
     },
     "auth.refreshRequest": ({ requestId }) => {
       refreshAccessToken()
