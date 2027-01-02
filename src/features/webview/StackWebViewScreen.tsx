@@ -5,6 +5,7 @@ import { BackHandler, Platform, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { WebView } from "react-native-webview";
 import { WEB_URL } from "@/constants/config";
+import { AUTH_SHELL_INFO, createAuthHandlers } from "@/features/auth/authBridgeHandlers";
 import { sendBridgeMessage } from "@/features/webview/bridge/bridge";
 import {
   isNavigationButton,
@@ -138,6 +139,7 @@ export default function StackWebViewScreen() {
         ) : (
           <ShellWebView
             handlers={{
+              ...createAuthHandlers(webViewRef),
               "navigation.backGuard": ({ enabled }) => handleBackGuard(enabled),
               "navigation.close": ({ path }) => {
                 navigateFromWeb("POP_TO_TOP", closeStack);
@@ -156,7 +158,7 @@ export default function StackWebViewScreen() {
             }}
             onRetry={handleRetry}
             ref={webViewRef}
-            shell={{ button, navigation: 1, screen: "stack" }}
+            shell={{ ...AUTH_SHELL_INFO, button, navigation: 1, screen: "stack" }}
             url={url}
           />
         )}

@@ -148,6 +148,8 @@ export function sendBridgeMessage<K extends keyof BridgeOutgoingMessages>(
  * 필드 이름은 stream-client-web과 맞춰야 한다.
  */
 export interface ShellInfo {
+  /** 앱이 `auth.*` 메시지를 처리한다는 표시. 값은 계약 버전이다. */
+  auth?: 1;
   /** 앱이 `navigation.*` 메시지를 처리한다는 표시. 값은 계약 버전이다. */
   navigation: 1;
   /** 탭 화면 웹뷰(`root`)인지, 스택에 쌓인 웹뷰(`stack`)인지. */

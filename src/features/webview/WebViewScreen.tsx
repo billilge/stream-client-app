@@ -4,6 +4,7 @@ import { BackHandler, Platform, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { WebViewNavigation } from "react-native-webview";
 import { WEB_URL } from "@/constants/config";
+import { AUTH_SHELL_INFO, createAuthHandlers } from "@/features/auth/authBridgeHandlers";
 import type { ShellInfo } from "@/features/webview/bridge/bridge";
 import { DEFAULT_SAFE_AREA_COLORS } from "@/features/webview/bridge/messages/safeAreaColors";
 import ShellWebView from "@/features/webview/components/ShellWebView";
@@ -11,7 +12,8 @@ import WebViewMessage from "@/features/webview/components/WebViewMessage";
 import { rootWebViewRef, toStackHref } from "@/features/webview/stackNavigation";
 
 // 탭 화면 웹뷰에는 앱 버튼이 없다. 하단 탭으로 오가는 화면이라 뒤로가기를 두지 않는다.
-const ROOT_SHELL: ShellInfo = { button: null, navigation: 1, screen: "root" };
+const ROOT_SHELL: ShellInfo = { ...AUTH_SHELL_INFO, button: null, navigation: 1, screen: "root" };
+const ROOT_AUTH_HANDLERS = createAuthHandlers(rootWebViewRef);
 
 export default function WebViewScreen() {
   const insets = useSafeAreaInsets();
@@ -68,6 +70,7 @@ export default function WebViewScreen() {
       <ShellWebView
         // 웹이 보내는 메시지는 브리지가 가려내고, 여기서는 type별로 무엇을 할지만 적는다.
         handlers={{
+          ...ROOT_AUTH_HANDLERS,
           // 하단 탭이 없는 화면(상세·신청서 등)은 웹뷰 안에서 넘기지 않고 스택에 쌓는다.
           "navigation.push": (screen) => router.push(toStackHref(screen)),
           // 웹은 화면 배경이 바뀔 때마다 세이프에어리어 스트립 색을 보낸다.
