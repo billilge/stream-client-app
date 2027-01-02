@@ -1,3 +1,5 @@
+import WebViewCookies from "@/../modules/webview-cookies";
+
 import { API_URL } from "@/constants/config";
 import {
   clearRefreshToken,
@@ -14,6 +16,33 @@ const REQUEST_TIMEOUT_MS = 8000;
 // 리프레시 토큰은 쓸 때마다 바뀌어서(회전), 같은 토큰으로 두 번 부르면 늦은 쪽이 401이 된다.
 // 루트·스택 웹뷰가 동시에 요청해도 서버에는 한 번만 보내고 같은 결과를 나눠 준다.
 let pendingRefresh: Promise<RefreshResult> | null = null;
+
+const REFRESH_COOKIE_NAME = "refresh_token";
+const REFRESH_COOKIE_PATH = "/v1/auth";
+// iOS는 쿠키가 응답 직후 바로 반영되지 않을 수 있다.
+const COOKIE_READ_ATTEMPTS = 3;
+const COOKIE_READ_INTERVAL_MS = 300;
+
+/** 웹뷰의 리프레시 쿠키를 보안 저장소로 옮긴다. 쿠키가 없으면 `false`. */
+export async function moveRefreshTokenFromCookie(): Promise<boolean> {
+  const cookieUrl = `${API_URL}${REFRESH_COOKIE_PATH}/`;
+  let token: string | null = null;
+
+  for (let attempt = 0; attempt < COOKIE_READ_ATTEMPTS && token === null; attempt += 1) {
+    if (attempt > 0) {
+      await new Promise((resolve) => setTimeout(resolve, COOKIE_READ_INTERVAL_MS));
+    }
+    token = await WebViewCookies.get(cookieUrl, REFRESH_COOKIE_NAME);
+  }
+
+  if (token === null) {
+    return false;
+  }
+
+  await saveRefreshToken(token);
+  await WebViewCookies.remove(cookieUrl, REFRESH_COOKIE_NAME, REFRESH_COOKIE_PATH);
+  return true;
+}
 
 export function refreshAccessToken(): Promise<RefreshResult> {
   pendingRefresh ??= requestRefresh().finally(() => {
@@ -40,8 +69,22 @@ export async function logout(): Promise<void> {
   await clearRefreshToken();
 }
 
+async function tryMoveRefreshTokenFromCookie(): Promise<boolean> {
+  try {
+    return await moveRefreshTokenFromCookie();
+  } catch (error) {
+    console.warn("[auth] 리프레시 쿠키 옮기기 실패", error);
+    return false;
+  }
+}
+
 async function requestRefresh(): Promise<RefreshResult> {
-  const refreshToken = await getRefreshToken();
+  let refreshToken = await getRefreshToken();
+
+  // 로그인 직후 옮기지 못했거나, 쿠키 방식 빌드에서 업데이트한 경우.
+  if (refreshToken === null && (await tryMoveRefreshTokenFromCookie())) {
+    refreshToken = await getRefreshToken();
+  }
 
   if (refreshToken === null) {
     return { error: "INVALID_REFRESH_TOKEN" };
