@@ -1,9 +1,10 @@
-import { getMessaging, getToken } from "@react-native-firebase/messaging";
+import { deleteToken, getMessaging, getToken } from "@react-native-firebase/messaging";
 import * as Notifications from "expo-notifications";
 
 import { refreshAccessToken } from "@/features/auth/authSession";
 import { getRefreshToken } from "@/features/auth/refreshTokenStorage";
 import {
+  clearPushRegistration,
   getPushRegistration,
   type PushRegistration,
   savePushRegistration,
@@ -38,6 +39,26 @@ interface RegisterPushOptions {
  */
 export function registerPush({ afterLogin }: RegisterPushOptions): Promise<void> {
   return enqueue(() => register(afterLogin));
+}
+
+/**
+ * 이 기기의 FCM 토큰을 지워 이전 회원의 알림이 오지 않게 한다. 서버에는 해제 API가 없고, 서버가 다음에
+ * 보낼 때 무효 토큰인 걸 알고 회원에게서 지운다.
+ *
+ * `loggedOut`(로그아웃 처리)이 끝난 뒤에 지운다. 먼저 지우면 새로 나온 토큰이 `onTokenRefresh`를 타고
+ * 아직 로그인 상태인 이전 회원에게 다시 등록된다. 순서는 부른 시점에 정해져, 바로 이어진 로그인의
+ * 등록은 해제 뒤에 실행된다.
+ */
+export function unregisterPush(loggedOut: Promise<void>): Promise<void> {
+  return enqueue(async () => {
+    await loggedOut;
+
+    try {
+      await deleteToken(getMessaging());
+    } finally {
+      await clearPushRegistration();
+    }
+  });
 }
 
 async function register(afterLogin: boolean): Promise<void> {

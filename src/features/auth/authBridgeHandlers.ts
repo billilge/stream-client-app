@@ -8,7 +8,7 @@ import {
   type RefreshResult,
   refreshAccessToken,
 } from "@/features/auth/authSession";
-import { registerPush } from "@/features/push/pushRegistration";
+import { registerPush, unregisterPush } from "@/features/push/pushRegistration";
 import { type BridgeHandlers, sendBridgeMessage } from "@/features/webview/bridge/bridge";
 import {
   AUTH_REFRESH_RESULT_MESSAGE_TYPE,
@@ -34,9 +34,10 @@ export function createAuthHandlers(webViewRef: RefObject<WebView | null>): Bridg
         });
     },
     "auth.logout": () => {
-      logout().catch((error) => {
+      const loggedOut = logout().catch((error) => {
         console.warn("[auth] 로그아웃 처리 실패", error);
       });
+      unregisterPush(loggedOut);
     },
     "auth.refreshRequest": ({ requestId }) => {
       refreshAccessToken()
