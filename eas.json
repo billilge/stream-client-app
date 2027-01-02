@@ -10,7 +10,7 @@
     "preview": {
       "distribution": "internal",
       "env": {
-        "EXPO_PUBLIC_WEB_URL": "https://dev.stream.billilge.site"
+        "EXPO_PUBLIC_WEB_URL": "https://dev.stream.kmusw.org"
       }
     },
     "production": {
