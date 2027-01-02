@@ -27,6 +27,15 @@
 import type { WebView } from "react-native-webview";
 
 import {
+  AUTH_LOGGED_IN_MESSAGE_TYPE,
+  AUTH_LOGOUT_MESSAGE_TYPE,
+  AUTH_REFRESH_REQUEST_MESSAGE_TYPE,
+  AUTH_REFRESH_RESULT_MESSAGE_TYPE,
+  type AuthRefreshResultPayload,
+  parseAuthEmptyPayload,
+  parseAuthRefreshRequestPayload,
+} from "@/features/webview/bridge/messages/auth";
+import {
   NAVIGATION_BACK_GUARD_MESSAGE_TYPE,
   NAVIGATION_BACK_REQUESTED_MESSAGE_TYPE,
   NAVIGATION_CLOSE_MESSAGE_TYPE,
@@ -56,6 +65,9 @@ const parsers = {
   [NAVIGATION_POP_MESSAGE_TYPE]: parseNavigationPopPayload,
   [NAVIGATION_CLOSE_MESSAGE_TYPE]: parseNavigationClosePayload,
   [NAVIGATION_BACK_GUARD_MESSAGE_TYPE]: parseNavigationBackGuardPayload,
+  [AUTH_LOGGED_IN_MESSAGE_TYPE]: parseAuthEmptyPayload,
+  [AUTH_REFRESH_REQUEST_MESSAGE_TYPE]: parseAuthRefreshRequestPayload,
+  [AUTH_LOGOUT_MESSAGE_TYPE]: parseAuthEmptyPayload,
 } satisfies Record<string, (payload: unknown) => unknown>;
 
 type BridgeMessageType = keyof typeof parsers;
@@ -109,6 +121,7 @@ export function dispatchBridgeMessage(data: string, handlers: BridgeHandlers): v
 interface BridgeOutgoingMessages {
   [NAVIGATION_BACK_REQUESTED_MESSAGE_TYPE]: NavigationBackRequestedPayload;
   [NAVIGATION_NAVIGATE_MESSAGE_TYPE]: NavigationNavigatePayload;
+  [AUTH_REFRESH_RESULT_MESSAGE_TYPE]: AuthRefreshResultPayload;
 }
 
 // 웹이 앱 메시지를 받는 CustomEvent 이름. 바꾸면 stream-client-web의 수신부도 같이 바꿔야 한다.
