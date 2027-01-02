@@ -16,6 +16,7 @@ const REQUEST_TIMEOUT_MS = 8000;
 // 리프레시 토큰은 쓸 때마다 바뀌어서(회전), 같은 토큰으로 두 번 부르면 늦은 쪽이 401이 된다.
 // 루트·스택 웹뷰가 동시에 요청해도 서버에는 한 번만 보내고 같은 결과를 나눠 준다.
 let pendingRefresh: Promise<RefreshResult> | null = null;
+let pendingMove: Promise<boolean> | null = null;
 
 const REFRESH_COOKIE_NAME = "refresh_token";
 const REFRESH_COOKIE_PATH = "/v1/auth";
@@ -24,7 +25,14 @@ const COOKIE_READ_ATTEMPTS = 3;
 const COOKIE_READ_INTERVAL_MS = 300;
 
 /** 웹뷰의 리프레시 쿠키를 보안 저장소로 옮긴다. 쿠키가 없으면 `false`. */
-export async function moveRefreshTokenFromCookie(): Promise<boolean> {
+export function moveRefreshTokenFromCookie(): Promise<boolean> {
+  pendingMove ??= moveCookie().finally(() => {
+    pendingMove = null;
+  });
+  return pendingMove;
+}
+
+async function moveCookie(): Promise<boolean> {
   const cookieUrl = `${API_URL}${REFRESH_COOKIE_PATH}/`;
   let token: string | null = null;
 
@@ -53,8 +61,8 @@ export function refreshAccessToken(): Promise<RefreshResult> {
 
 /** 서버 로그아웃을 부르고 저장소를 비운다. 서버 호출이 실패해도 앱에서는 로그아웃한다. */
 export async function logout(): Promise<void> {
-  // 진행 중인 재발급이 끝난 뒤 새 토큰을 저장하면, 비운 저장소에 토큰이 다시 생긴다.
-  await pendingRefresh;
+  // 진행 중인 재발급·옮기기가 끝난 뒤 토큰을 저장하면, 비운 저장소에 토큰이 다시 생긴다.
+  await Promise.allSettled([pendingRefresh, pendingMove]);
 
   const refreshToken = await getRefreshToken();
 
@@ -90,7 +98,7 @@ async function requestRefresh(): Promise<RefreshResult> {
     return { error: "INVALID_REFRESH_TOKEN" };
   }
 
-  let response: Response;
+  let response: AuthResponse;
 
   try {
     response = await postAuth("/v1/auth/refresh", { refreshToken });
@@ -99,8 +107,13 @@ async function requestRefresh(): Promise<RefreshResult> {
     return { error: "NETWORK" };
   }
 
+  // 요청 중에 다시 로그인했으면 저장소에는 새 토큰이 있다. 그 토큰은 건드리지 않는다.
+  const isSameToken = (await getRefreshToken()) === refreshToken;
+
   if (response.status === 401) {
-    await clearRefreshToken();
+    if (isSameToken) {
+      await clearRefreshToken();
+    }
     return { error: "INVALID_REFRESH_TOKEN" };
   }
 
@@ -108,17 +121,18 @@ async function requestRefresh(): Promise<RefreshResult> {
     return { error: "SERVICE_UNAVAILABLE" };
   }
 
-  const tokens = response.ok ? parseTokens(await response.json().catch(() => null)) : null;
+  const tokens = response.ok ? parseTokens(response.body) : null;
 
   if (tokens === null) {
     console.warn("[auth] 재발급 응답을 해석하지 못함", response.status);
     return { error: "NETWORK" };
   }
 
-  // 서버는 이미 예전 토큰을 지웠다. 저장에 실패하면 다음 재발급은 401이 되지만, 이번 액세스
-  // 토큰은 유효하니 그대로 돌려준다.
+  // 저장에 실패하면 다음 재발급은 401이 되지만, 이번 액세스 토큰은 유효하니 그대로 돌려준다.
   try {
-    await saveRefreshToken(tokens.refreshToken);
+    if (isSameToken) {
+      await saveRefreshToken(tokens.refreshToken);
+    }
   } catch (error) {
     console.warn("[auth] 리프레시 토큰 저장 실패", error);
   }
@@ -126,7 +140,14 @@ async function requestRefresh(): Promise<RefreshResult> {
   return { accessToken: tokens.accessToken };
 }
 
-async function postAuth(path: string, body: { refreshToken: string }): Promise<Response> {
+interface AuthResponse {
+  status: number;
+  ok: boolean;
+  body: unknown;
+}
+
+// 본문까지 읽은 뒤에 시간 제한을 푼다.
+async function postAuth(path: string, body: { refreshToken: string }): Promise<AuthResponse> {
   if (API_URL === "") {
     throw new Error("EXPO_PUBLIC_API_URL이 설정되지 않았습니다");
   }
@@ -135,7 +156,7 @@ async function postAuth(path: string, body: { refreshToken: string }): Promise<R
   const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
   try {
-    return await fetch(`${API_URL}${path}`, {
+    const response = await fetch(`${API_URL}${path}`, {
       body: JSON.stringify(body),
       // 토큰은 본문으로 보낸다. 서버는 본문이 있으면 쿠키를 보지 않는다.
       credentials: "omit",
@@ -143,6 +164,8 @@ async function postAuth(path: string, body: { refreshToken: string }): Promise<R
       method: "POST",
       signal: controller.signal,
     });
+    const json: unknown = await response.json().catch(() => null);
+    return { body: json, ok: response.ok, status: response.status };
   } finally {
     clearTimeout(timeout);
   }
