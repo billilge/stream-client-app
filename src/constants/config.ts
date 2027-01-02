@@ -8,3 +8,9 @@
 export const WEB_URL = process.env.EXPO_PUBLIC_WEB_URL ?? "";
 
 export const KCONNECT_URL = process.env.EXPO_PUBLIC_KCONNECT_URL ?? "";
+
+/**
+ * 앱이 재발급·로그아웃을 부르는 API 주소. 로그인 때 서버가 심은 리프레시 쿠키도 이 주소에서 읽으므로
+ * 웹이 API를 부르는 주소와 같아야 한다.
+ */
+export const API_URL = process.env.EXPO_PUBLIC_API_URL ?? "";
