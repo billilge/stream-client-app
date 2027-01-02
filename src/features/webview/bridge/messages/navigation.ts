@@ -11,6 +11,8 @@
  * 표식 문자열과 payload 필드 이름은 양쪽이 맞춰야 한다.
  */
 
+import { toRecord } from "@/features/webview/bridge/messages/payload";
+
 // 웹 → 앱
 
 /** 스택에 화면을 새로 쌓는다. */
@@ -81,13 +83,6 @@ function isOptional<T>(
   isType: (value: unknown) => value is T,
 ): value is T | undefined {
   return value === undefined || isType(value);
-}
-
-// payload는 필드가 없어도 항상 객체로 온다(`{}`). 객체가 아니면(배열 포함) 우리 메시지가 아니다.
-function toRecord(payload: unknown): Record<string, unknown> | null {
-  return typeof payload === "object" && payload !== null && !Array.isArray(payload)
-    ? (payload as Record<string, unknown>)
-    : null;
 }
 
 /** push·replace payload에서 올릴 화면을 꺼낸다. 형식이 맞지 않으면 `null`. */
