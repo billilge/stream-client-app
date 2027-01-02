@@ -121,6 +121,8 @@
   },
 
   "javascript": {
+    // React Native가 넣어 주는 전역 — 개발 번들에서만 true다
+    "globals": ["__DEV__"],
     "formatter": {
       "quoteStyle": "double",
       "jsxQuoteStyle": "double",
